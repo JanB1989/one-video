@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="noindex">
+<title>One video</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f5f2;--fg:#1d1c1a;--soft:#65625c;--line:#d9d6cf;--btn:#1d1c1a;--btnfg:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#161614;--fg:#eceae4;--soft:#a3a097;--line:#36342f;--btn:#eceae4;--btnfg:#161614}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.6 system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:16px;min-height:100vh;display:flex;flex-direction:column;justify-content:center}
+h1{font-size:1.25rem;font-weight:600;margin:0 0 12px;text-wrap:balance}
+#box{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden}
+#box iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+button{font:inherit;min-height:48px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer}
+button.main{background:var(--btn);color:var(--btnfg);border-color:var(--btn)}
+p{margin:0;color:var(--soft)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <section id="watch">
+    <h1 id="title"></h1>
+    <div id="box"><div id="player"></div></div>
+    <div class="row"><button id="stop">I'm done</button></div>
+  </section>
+  <section id="end" hidden>
+    <h1>That was it.</h1>
+    <p>There is nothing else here.</p>
+  </section>
+  <section id="none" hidden>
+    <h1>No video chosen</h1>
+    <p>This page needs a link with a video in it.</p>
+  </section>
+</main>
+<script>
+// The video can also come after a #, so that a web host never sees it.
+const q = new URLSearchParams(location.hash.slice(1));
+const id = q.get('v') || '';
+const $ = s => document.getElementById(s);
+let player;
+addEventListener('hashchange', () => location.reload());
+function finish() {
+  if (player && player.destroy) player.destroy();
+  $('box').remove();
+  $('watch').hidden = true;
+  $('end').hidden = false;
+}
+if (!/^[\w-]{11}$/.test(id)) {
+  $('watch').hidden = true; $('none').hidden = false;
+} else {
+  $('title').textContent = q.get('t') || '';
+  $('stop').onclick = finish;
+  window.onYouTubeIframeAPIReady = () => {
+    player = new YT.Player('player', {
+      host: 'https://www.youtube-nocookie.com', videoId: id,
+      playerVars: { rel: 0, playsinline: 1, iv_load_policy: 3, start: Number(q.get('s')) || 0 },
+      events: {
+        onStateChange: e => { if (e.data === YT.PlayerState.ENDED) finish(); },
+        onError: e => { $('title').textContent = 'This video does not play here (error ' + e.data + '). '; }
+      }
+    });
+  };
+  const s = document.createElement('script');
+  s.src = 'https://www.youtube.com/iframe_api';
+  document.head.append(s);
+}
+</script>
+</body>
+</html>
