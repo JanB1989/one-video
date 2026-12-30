@@ -5,20 +5,40 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
 <title>One video</title>
 <style>
-:root{color-scheme:light dark;--bg:#f6f5f2;--fg:#1d1c1a;--soft:#65625c;--line:#d9d6cf;--btn:#1d1c1a;--btnfg:#fff}
-@media(prefers-color-scheme:dark){:root{--bg:#161614;--fg:#eceae4;--soft:#a3a097;--line:#36342f;--btn:#eceae4;--btnfg:#161614}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.6 system-ui,sans-serif}
-main{max-width:1000px;margin:0 auto;padding:16px;min-height:100vh;display:flex;flex-direction:column;justify-content:center}
+:root{color-scheme:light dark;--bg:#f6f5f2;--fg:#1d1c1a;--soft:#65625c;--line:#d0ccc3;--accent:#1f6f5c}
+@media(prefers-color-scheme:dark){:root{--bg:#161614;--fg:#eceae4;--soft:#a3a097;--line:#403d37;--accent:#6fc4ad}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1040px;margin:0 auto;padding:16px;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;justify-content:center}
 h1{font-size:1.25rem;font-weight:600;margin:0 0 12px;text-wrap:balance}
-#box{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden}
-#box iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
-button{font:inherit;min-height:48px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer}
-button.main{background:var(--btn);color:var(--btnfg);border-color:var(--btn)}
 p{margin:0;color:var(--soft)}
+#box{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden;cursor:pointer;container-type:size}
+#crop{position:absolute;inset:0;margin:auto;width:min(100cqw,177.78cqh);aspect-ratio:16/9;overflow:hidden}
+/* The frame is three times as tall as the picture, so YouTube's title, logo and suggestions lie outside of it. */
+#crop iframe{position:absolute;left:0;top:-100%;width:100%;height:300%;border:0;pointer-events:none}
+#crop.tap iframe{top:0;height:100%;pointer-events:auto}
+#cover{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;background:#1d1c1a;color:#fff;display:none;flex-direction:column;gap:10px}
+#box.off #cover{display:flex}
+#cover svg{width:64px;height:64px}
+#bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 0}
+#seek{flex:1 1 100%}
+button,select{font:inherit;color:inherit;height:44px;min-width:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0 10px}
+button svg{width:22px;height:22px;fill:currentColor}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input[type=range]{height:44px;accent-color:var(--accent);margin:0}
+#vol{width:110px}
+#time{font-variant-numeric:tabular-nums;color:var(--soft);margin:0 auto 0 6px;white-space:nowrap}
+@media(pointer:coarse){#vol{display:none}}
+@media(max-width:600px){#seek{order:-2}#time{order:-1;flex:1 1 100%;margin:-8px 0 0}#bar{gap:4px}#bar button,#speed{padding:0 6px}#speed{margin-left:auto}#vol{display:none}}
+#stage:fullscreen{background:#000;color:#fff;display:flex;flex-direction:column;justify-content:center;--bg:#1d1c1a;--fg:#fff;--soft:#c9c6be;--line:#55514a}
+#stage:fullscreen #box{flex:1;aspect-ratio:auto;border-radius:0}
+#stage:fullscreen{position:relative}
+#stage:fullscreen #bar{position:absolute;left:0;right:0;bottom:0;padding:6px 16px;background:#1d1c1ae6}
+#stage:fullscreen.idle{cursor:none}
+#stage:fullscreen.idle #bar{display:none}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -26,49 +46,113 @@ p{margin:0;color:var(--soft)}
 <main>
   <section id="watch">
     <h1 id="title"></h1>
-    <div id="box"><div id="player"></div></div>
-    <div class="row"><button id="stop">I'm done</button></div>
+    <div id="stage">
+      <div id="box" class="off">
+        <div id="crop"><div id="player"></div></div>
+        <button id="cover" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg><span id="hint">Loading</span></button>
+      </div>
+      <div id="bar">
+        <input id="seek" type="range" min="0" max="1" step="1" value="0" aria-label="Position">
+        <button id="play" aria-label="Play or pause"><svg viewBox="0 0 24 24"><path id="icon" d="M7 4v16l13-8z"/></svg></button>
+        <button id="back" aria-label="Back 10 seconds">−10</button>
+        <button id="fwd" aria-label="Forward 10 seconds">+10</button>
+        <span id="time">0:00</span>
+        <select id="speed" aria-label="Speed"><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>1.75</option><option>2</option></select>
+        <button id="mute" aria-label="Sound on or off"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 5V4L8 9z"/><path id="wave" d="M16 7.5a5.5 5.5 0 0 1 0 9v-2.2a3.4 3.4 0 0 0 0-4.6z"/></svg></button>
+        <input id="vol" type="range" min="0" max="100" value="100" aria-label="Volume">
+        <button id="full" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg></button>
+      </div>
+    </div>
+    <button id="stop">I'm done</button>
   </section>
-  <section id="end" hidden>
-    <h1>That was it.</h1>
-    <p>There is nothing else here.</p>
-  </section>
-  <section id="none" hidden>
-    <h1>No video chosen</h1>
-    <p>This page needs a link with a video in it.</p>
-  </section>
+  <section id="end" hidden><h1>That was it.</h1><p>There is nothing else here.</p></section>
+  <section id="none" hidden><h1>No video chosen</h1><p>This page needs a link with a video in it.</p></section>
 </main>
 <script>
-// The video can also come after a #, so that a web host never sees it.
-const q = new URLSearchParams(location.hash.slice(1));
-const id = q.get('v') || '';
 const $ = s => document.getElementById(s);
-let player;
+const q = new URLSearchParams(location.hash.slice(1)), id = q.get('v') || '';
+const PLAY = 'M7 4v16l13-8z', PAUSE = 'M6 4h4v16H6zm8 0h4v16h-4z';
+let player, ready = false, dragging = false, idle;
 addEventListener('hashchange', () => location.reload());
+
+const clock = s => {
+  s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = String(s % 60).padStart(2, '0');
+  return h ? h + ':' + String(m).padStart(2, '0') + ':' + r : m + ':' + r;
+};
+const playing = () => ready && [1, 3].includes(player.getPlayerState());
+
 function finish() {
+  if (document.fullscreenElement) document.exitFullscreen();
   if (player && player.destroy) player.destroy();
-  $('box').remove();
-  $('watch').hidden = true;
-  $('end').hidden = false;
+  ready = false; $('watch').hidden = true; $('end').hidden = false;
 }
-if (!/^[\w-]{11}$/.test(id)) {
-  $('watch').hidden = true; $('none').hidden = false;
-} else {
+function toggle() {
+  if (!ready) return;
+  if (playing()) return player.pauseVideo();
+  player.playVideo();
+  // Some phones only start a video when the video itself is tapped.
+  setTimeout(() => {
+    if (ready && !playing() && player.getPlayerState() !== 2) {
+      $('box').classList.remove('off'); $('crop').classList.add('tap');
+    }
+  }, 4000);
+}
+function jump(s) { if (ready) player.seekTo(Math.min(Math.max(0, player.getCurrentTime() + s), player.getDuration() - 1), true); }
+function sound() { const m = player.isMuted(); m ? player.unMute() : player.mute(); $('wave').style.display = m ? '' : 'none'; }
+function full() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if ($('stage').requestFullscreen) $('stage').requestFullscreen().catch(() => {});
+}
+function awake() {
+  $('stage').classList.remove('idle'); clearTimeout(idle);
+  idle = setTimeout(() => playing() && $('stage').classList.add('idle'), 3000);
+}
+function onState(e) {
+  if (e.data === 0) return finish();
+  if (e.data === 1) { $('box').classList.remove('off'); $('crop').classList.remove('tap'); }
+  $('icon').setAttribute('d', playing() ? PAUSE : PLAY); awake();
+}
+function tick() {
+  if (!ready) return;
+  const d = player.getDuration(), t = player.getCurrentTime();
+  if (!d) return;
+  // Close just before the end, so that YouTube's own suggestions never appear.
+  if (d - t < 0.6) return finish();
+  $('seek').max = Math.floor(d);
+  if (!dragging) $('seek').value = t;
+  $('time').textContent = clock(dragging ? $('seek').value : t) + ' / ' + clock(d);
+}
+
+if (!/^[\w-]{11}$/.test(id)) { $('watch').hidden = true; $('none').hidden = false; }
+else {
   $('title').textContent = q.get('t') || '';
-  $('stop').onclick = finish;
+  $('full').hidden = !document.fullscreenEnabled;
   window.onYouTubeIframeAPIReady = () => {
     player = new YT.Player('player', {
       videoId: id,
-      playerVars: { rel: 0, playsinline: 1, iv_load_policy: 3, start: Number(q.get('s')) || 0 },
+      playerVars: { controls: 0, disablekb: 1, fs: 0, rel: 0, playsinline: 1, iv_load_policy: 3, start: Number(q.get('s')) || 0 },
       events: {
-        onStateChange: e => { if (e.data === YT.PlayerState.ENDED) finish(); },
-        onError: e => { $('title').textContent = 'This video does not play here (error ' + e.data + '). '; }
+        onReady: () => { ready = true; $('hint').textContent = 'Play'; setInterval(tick, 200); },
+        onStateChange: onState,
+        onError: e => { $('hint').textContent = 'This video does not play here (error ' + e.data + ')'; }
       }
     });
   };
-  const s = document.createElement('script');
-  s.src = 'https://www.youtube.com/iframe_api';
-  document.head.append(s);
+  const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.append(s);
+
+  $('box').onclick = toggle; $('play').onclick = toggle; $('stop').onclick = finish; $('full').onclick = full;
+  $('back').onclick = () => jump(-10); $('fwd').onclick = () => jump(10);
+  $('mute').onclick = () => ready && sound();
+  $('vol').oninput = e => { if (ready) { player.unMute(); $('wave').style.display = ''; player.setVolume(+e.target.value); } };
+  $('speed').onchange = e => ready && player.setPlaybackRate(+e.target.value);
+  $('seek').oninput = () => { dragging = true; tick(); };
+  $('seek').onchange = e => { dragging = false; if (ready) player.seekTo(+e.target.value, true); };
+  for (const n of ['pointermove', 'pointerdown', 'keydown']) $('stage').addEventListener(n, awake);
+  addEventListener('keydown', e => {
+    if (!ready || e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|BUTTON/.test(e.target.tagName)) return;
+    const k = { ' ': toggle, k: toggle, ArrowLeft: () => jump(-10), ArrowRight: () => jump(10), f: full, m: sound }[e.key];
+    if (k) { e.preventDefault(); k(); }
+  });
 }
 </script>
 </body>
